@@ -25,7 +25,7 @@ cp -r skills/wifi-latency-triage "C:/Users/<你的用户名>/.workbuddy/skills/"
 cp -r skills/x-article-translate "C:/Users/<你的用户名>/.workbuddy/skills/"
 ```
 
-其他 Harness（Claude Code、Codex 等）按各自的技能目录约定放置。`SKILL.md` 顶部的 YAML frontmatter（`name` / `description` / `agent_created`）是通用格式。
+其他 Harness（Claude Code、Codex 等）按各自的技能目录约定放置。`SKILL.md` 顶部的 YAML frontmatter 里，`name` 和 `description` 按 Agent Skills 规范书写（`description` 不超过 1024 字符）；`agent_created` 是 WorkBuddy 用的标记，该规范没有定义这个字段。
 
 ## 各技能详情
 
@@ -38,6 +38,8 @@ cp -r skills/x-article-translate "C:/Users/<你的用户名>/.workbuddy/skills/"
 - **large**（新功能/重构）：加规划员子代理与独立验证员子代理
 
 核心硬规则：**验证 = 实际运行通过**。审查通过不算验证，跑不通就标「未验证」，不凭空声称成功。
+
+共七条硬规则，其中两条值得单独记住：**风险升一档**（涉及权限、支付、数据迁移、安全、并发、公共 API、破坏性写入、合规的改动，tiny 升 medium、medium 升 large）；**子代理自报的数字不作数**（PASS 计数、哈希一致这类结论，以主会话亲自复跑的结果为准）。
 
 触发场景：多文件修改、新功能开发、重构，或用户要求委派子代理、按计划执行。
 
@@ -65,7 +67,7 @@ cp -r skills/x-article-translate "C:/Users/<你的用户名>/.workbuddy/skills/"
 
 **与断网急救互补**：断网用网络急救类技能，能上网但体验差才用本技能。
 
-⚠️ **命令是 Windows 专属**：`netsh wlan show interfaces`、`netsh wlan show networks mode=bssid`、`Test-Connection`、`Get-NetAdapterStatistics`、`Resolve-DnsName`、`ping -S`。非 Windows 环境需替换 references 中的命令（macOS 用 `system_profiler SPAirPortDataType`、`networkQuality` 等）。另外 `tracert` 不支持 `-S`，绕 TUN 需临时禁用或用 `Test-NetConnection -InterfaceAlias`。
+⚠️ **命令是 Windows 专属**：`netsh wlan show interfaces`、`netsh wlan show networks mode=bssid`、`Test-Connection`、`Get-NetAdapterStatistics`、`Resolve-DnsName`、`ping -S`。非 Windows 环境需替换 references 中的命令（macOS 用 `system_profiler SPAirPortDataType`、`networkQuality` 等）。另外 `tracert -S` 仅 IPv6 可用：绕 TUN 时 ping 用 `ping -S <物理网卡IPv4>` 绑源地址，出口路径用 `Test-NetConnection -DiagnoseRouting -ConstrainInterface <ifIndex> -ConstrainSourceAddress <IPv4>` 核对（`Test-NetConnection` 没有 `-InterfaceAlias` 参数），要真实跳数再加一条临时 /32 路由。
 
 ### x-article-translate — X 长文翻译
 
@@ -76,12 +78,12 @@ cp -r skills/x-article-translate "C:/Users/<你的用户名>/.workbuddy/skills/"
 
 内置两个脚本（**必须实际运行，不要跳过**）：
 
-- `scripts/fetch_x_article.py <推文URL> <输出前缀>` — 抓取并导出结构化 Markdown
-- `scripts/verify_delivery.py <md文件> [--html <html文件>]` — 交付前机械校验
+- `scripts/fetch_x_article.py <推文URL> <输出前缀> [--replies]` — 抓取并导出结构化 Markdown；加 `--replies` 同时抓取评论区
+- `scripts/verify_delivery.py <md文件>... [--html <html文件>...]` — 交付前机械校验
 
-**环境依赖**：Python 可运行、能访问 `api.fxtwitter.com`。脚本中的输出路径与临时目录写的是 Windows D 盘路径，其他环境请自行调整。
+**环境依赖**：Python 可运行、能访问 `api.fxtwitter.com`。脚本不写死任何路径，产物落在你给的输出前缀上（相对当前目录）。脚本只访问 `api.fxtwitter.com` 这一个主机，并校验证书。
 
-**抓取要点**：X 长文和评论区不要用普通网页抓取（会超时且截断）。用 `api.fxtwitter.com` 镜像 API + curl 落盘 + python 解析；长文用自带 fetch 脚本。
+**抓取要点**：X 长文和评论区不要用普通网页抓取（会超时且截断）。一律走 `api.fxtwitter.com` 镜像 API + 落盘 + python 解析：长文用自带 fetch 脚本，评论区加 `--replies`（调 v2 的 `/2/conversation/<推文ID>`，按赞数排序导出；只取第一页，翻页方法见技能文档）。镜像站上游已更名为 FxEmbed，旧版 v1 路径被标为遗留接口，脚本用的是现行的 v2。
 
 ## 已修复的缺陷（重要）
 
@@ -95,9 +97,27 @@ cp -r skills/x-article-translate "C:/Users/<你的用户名>/.workbuddy/skills/"
 
 已实测验证：同一篇含 5 张表格的长文，修复前表格 0 行、占位符 5 个，修复后表格 43 行、占位符 0 个，且与手工还原版本逐行一致。
 
+### 2026-12-19 追加的修复
+
+- **原子块自检**：fetch 脚本结尾打印 `原子块自检: 表格/代码块 N | 媒体占位 M | 嵌入推文 K | 未解析 U`。`U` 不为 0 时脚本以退出码 3 结束，表格丢了不会被带着往下翻译。
+- **嵌入推文**：`type=TWEET` 的实体以前也会变成占位符，现在导出为指向该推文的引用行。
+- **接口与安全**：改用上游现行的 v2 接口（返回的文章内容与 v1 逐字段相同）；恢复证书校验；请求前校验主机，拒绝环回、私网和保留地址。
+- **校验脚本**：类名改为按完整名称匹配（此前 `.n` 会被当成已定义的 `.num`）；表格容器按数量逐张核对（此前出现过一次就算过）；新增抓取占位注释残留检查。
+- **wifi-latency-triage**：`Test-NetConnection` 没有 `-InterfaceAlias` 参数，已换成 `-DiagnoseRouting -ConstrainInterface`；采样脚本在 PowerShell 7 下取不到 `ResponseTime`，已改用 .NET 的 `Ping`；DNS 计时补上预热和 `-DnsOnly -QuickTimeout`（会话里第一次调用要加载模块，多出零点几秒到一秒多；不带 `-DnsOnly` 时，查不到的单标签名会走 LLMNR / NetBIOS 回退，实测约 2.7 秒）；`netsh wlan` 不报告信道宽度，文档已更正；新增「TUN 在场时默认路由的公网 ping / tracert 是代理代答」的识别方法。
+
+## 测试
+
+`x-article-translate` 的两个脚本带离线测试，不需要联网，在仓库根目录运行：
+
+```bash
+python -B -m unittest discover -s tests -v
+```
+
+测试用按镜像 API 响应结构构造的小样本覆盖：表格与代码块原样导出、嵌入推文、未解析的原子块被报告、评论区的排序与游标、请求目标校验、交付校验的每条规则。每条规则都同时有「必须拦住」和「必须放行」的用例。
+
 ## 语言说明
 
-这些技能的 `description` 与触发词以中文为主。如果你的工作环境以英文为主，需要在各 `SKILL.md` 的 frontmatter `description` 中补充英文触发词，否则技能不会被自动命中。
+这些技能以中文为主。`description` 现在同时写有中文和英文触发词，并且放在开头 250 个字符内：有的宿主给模型看的技能清单只截取 `description` 的前 250 字符，触发词写在后面就看不到。技能装得很多时，有的宿主的清单只列名字、不带简介，这时靠技能名和宿主规则里的指引来命中。Agent Skills 规范也建议 `description` 同时写清做什么和何时使用，并带上有助于命中的关键词。
 
 英文版见姊妹仓库 **agent-skills-en**。
 
