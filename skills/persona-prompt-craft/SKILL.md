@@ -1,6 +1,6 @@
 ---
 name: persona-prompt-craft
-description: 角色人设提示词构建规范。当用户要求编写、修改或优化角色人设、拟人 AI、虚拟助手、客服角色、聊天机器人的人格/说话风格类 system prompt 时使用。核心原则：人设是可执行约束而非形容词；用频率数字代替"偶尔"；禁用句式必须给替代方案；具体胜过抽象；给见识设上限；关键规则在离生成最近的位置重复；信息获取失败须显式告知模型。触发词：人设、角色设定、persona、人格提示词、拟人、虚拟角色、聊天风格。
+description: 角色人设提示词构建规范。当用户要求编写、修改或优化角色人设、拟人 AI、虚拟助手、客服角色、聊天机器人的人格/说话风格类 system prompt 时使用。触发词：人设、角色设定、persona、人格提示词、拟人、虚拟角色、聊天风格；英文 persona prompt, character design, chatbot personality, speaking style, chat style。核心原则：人设是可执行约束而非形容词；用频率数字代替"偶尔"；禁用句式必须给替代方案；具体胜过抽象；给见识设上限；关键规则在离生成最近的位置重复；信息获取失败须显式告知模型。
 agent_created: true
 ---
 
