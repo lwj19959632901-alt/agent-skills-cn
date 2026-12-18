@@ -99,6 +99,17 @@ cp -r skills/x-article-translate "C:/Users/<你的用户名>/.workbuddy/skills/"
 
 这些技能的 `description` 与触发词以中文为主。如果你的工作环境以英文为主，需要在各 `SKILL.md` 的 frontmatter `description` 中补充英文触发词，否则技能不会被自动命中。
 
+英文版见姊妹仓库 **agent-skills-en**。
+
+## 隐私说明
+
+本仓库公开，作者为 GitHub 账号 `lwj19959632901-alt`，提交邮箱为 GitHub noreply 地址（含该账号名）。除此之外，内容已检查：
+
+- 不含本机用户名、本机绝对路径（示例中的 `C:/Users/<你的用户名>/` 为占位符）
+- 不含密码、访问令牌、API 密钥或真实邮箱地址
+- 不含所引用提示词原作者的姓名或账号
+- 文档中的 `{{PERSON_xxx}}` / `{{ACCOUNT_xxx}}` 为占位符机制的说明示例，非真实人名
+
 ## 来源
 
 由使用者在日常 Agent 协作中逐步整理、合并、修订而成，非任何单一上游项目的拷贝。
