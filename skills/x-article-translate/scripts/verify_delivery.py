@@ -12,12 +12,13 @@
   - ASCII 引号必须 0（中文语境统一用「」）
   - 残留英文量词必须 0（million/billion/trillion/percent）
   - 远程图片引用应为 0（图片必须本地化或 base64 内嵌）
+  - 抓取占位注释 <!-- ATOMIC 应为 0（表格或图片内容未补全）
 html：
   - 标签配平（用 html.parser 逐标签检查，报告多余/未闭合）
-  - 所有 class 必须在 CSS 中有定义
+  - 所有 class 必须在 CSS 中有定义（按完整类名匹配）
   - body 段零硬编码色值（主题色必须走 CSS 变量）
   - 零外部资源（无 CDN / 外部字体 / 外链 script）
-  - table 必须包在横向滚动容器里
+  - table 必须逐张包在横向滚动容器里
 
 退出码：0 = 全部通过，1 = 有问题。
 """
@@ -88,6 +89,9 @@ def check_md(path):
     if remote:
         problems.append(f"远程图片引用 {len(remote)} 处（应本地化或 base64 内嵌）")
 
+    if "<!-- ATOMIC" in t:
+        problems.append("残留抓取占位注释 <!-- ATOMIC（表格或图片内容未补全）")
+
     hanzi = len(re.findall(r"[\u4e00-\u9fff]", t))
     h1 = len(re.findall(r"^# ", t, re.M))
     h2 = len(re.findall(r"^## ", t, re.M))
@@ -124,7 +128,8 @@ def check_html(path):
     used = set()
     for m in re.finditer(r'class="([^"]+)"', body):
         used.update(m.group(1).split())
-    missing = sorted(c for c in used if c and f".{c}" not in css)
+    # 按完整类名匹配：`.n` 是 `.num` 的子串，子串判断会放行设计系统里记录过的真实事故（81 处 class="n"）
+    missing = sorted(c for c in used if c and not re.search(r"\.%s(?![\w-])" % re.escape(c), css))
     if missing:
         problems.append(f"CSS 中未定义的 class: {missing}")
 
@@ -137,10 +142,12 @@ def check_html(path):
     if ext:
         problems.append(f"外部资源依赖 {len(ext)} 处（应单文件零依赖）")
 
+    # 每张表各占一个滚动容器，所以按数量比，而不是「出现过容器」就算过
     ntable = body.count("<table")
-    wrap = body.count("overflow-x:auto") + body.count('class="tw"')
-    if ntable and wrap == 0:
-        problems.append(f"{ntable} 张表未包在横向滚动容器里")
+    wrap = sum(1 for m in re.finditer(r"<[a-zA-Z][^>]*\bclass=\"([^\"]*)\"", body) if "tw" in m.group(1).split())
+    wrap += body.count("overflow-x:auto")
+    if ntable > wrap:
+        problems.append(f"{ntable - wrap} 张表未包在横向滚动容器里（表 {ntable} 张，滚动容器 {wrap} 个）")
 
     has_dark = "prefers-color-scheme:dark" in css
     has_print = "@media print" in css
